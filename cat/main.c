@@ -99,13 +99,21 @@ main(const int args, char *argv[]) {
 
     // interactive mode (simplified)
     if (!lastFile) {
-        while (scanf("%s", buffer) != EOF) {
+        ssize_t line_len;
+        char *new_line = NULL;
+        size_t line_cap = 0;
+
+        while ((line_len = getline(&new_line, &line_cap, stdin)) > 0) {
             if (cat.enumerate_all_lines) {
-                printf(" %ld %s\n", cat.enumerate_all_lines++, buffer);
+                printf("     %ld  %s", cat.enumerate_all_lines++, new_line);
             } else if (cat.enumerate_filled_lines) {
-                printf(" %ld %s\n", ((buffer[0] == '\n' || buffer[0] == ' ') ? cat.enumerate_filled_lines : cat.enumerate_filled_lines++), buffer);
+                if (new_line[0] == '\n' || new_line[0] == '\0') {
+                    printf("     %s", new_line);
+                } else {
+                    printf("     %ld  %s", cat.enumerate_filled_lines++, new_line);
+                }
             } else {
-                printf("%s\n", buffer);
+                printf("%s", new_line);
             }
         }
 

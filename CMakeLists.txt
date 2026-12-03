@@ -4,4 +4,5 @@ project(untitled1 C)
 set(CMAKE_C_STANDARD 23)
 
 add_executable(untitled1 cat/main.c
+        cat/temp.c
 )
