@@ -2,7 +2,7 @@
 #include <string.h>
 #include <unistd.h>
 #include <fcntl.h>
-#include <_stdlib.h>
+#include <stdlib.h>
 
 #define MAX_COMMANDS 128
 #define MAX_FILES 128
@@ -37,6 +37,48 @@ validate_file_exists(const char *file) {
 
     if (f == NULL) {
         return 1;
+    }
+
+    return 0;
+}
+
+void // interactive mode (simplified)
+handle_interactive(int lastFile, cat_t *cat) {
+    if (!lastFile) {
+        ssize_t line_len;
+        char *new_line = NULL;
+        size_t line_cap = 0;
+
+        while ((line_len = getline(&new_line, &line_cap, stdin)) > 0) {
+            if (cat->enumerate_all_lines) {
+                printf("     %ld  %s", cat->enumerate_all_lines++, new_line);
+            } else if (cat->enumerate_filled_lines) {
+                if (new_line[0] == '\n' || new_line[0] == '\0') {
+                    printf("     %s", new_line);
+                } else {
+                    printf("     %ld  %s", cat->enumerate_filled_lines++, new_line);
+                }
+            } else {
+                printf("%s", new_line);
+            }
+        }
+
+        free(cat->file_names);
+        exit(EXIT_SUCCESS);
+    }
+}
+
+static int
+write_all(int fd, const char* line, size_t len) {
+    while (len > 0) {
+        ssize_t n = write(fd, line, len);
+
+        if (n == -1) {
+            return -1;
+        }
+
+        len -= n;
+        line += n;
     }
 
     return 0;
@@ -97,29 +139,7 @@ main(const int args, char *argv[]) {
 
     char buffer[BUFFER_SIZE];
 
-    // interactive mode (simplified)
-    if (!lastFile) {
-        ssize_t line_len;
-        char *new_line = NULL;
-        size_t line_cap = 0;
-
-        while ((line_len = getline(&new_line, &line_cap, stdin)) > 0) {
-            if (cat.enumerate_all_lines) {
-                printf("     %ld  %s", cat.enumerate_all_lines++, new_line);
-            } else if (cat.enumerate_filled_lines) {
-                if (new_line[0] == '\n' || new_line[0] == '\0') {
-                    printf("     %s", new_line);
-                } else {
-                    printf("     %ld  %s", cat.enumerate_filled_lines++, new_line);
-                }
-            } else {
-                printf("%s", new_line);
-            }
-        }
-
-        free(cat.file_names);
-        return EXIT_SUCCESS;
-    }
+    handle_interactive(lastFile, &cat);
 
     int pipe_fd[2];
 
@@ -127,8 +147,6 @@ main(const int args, char *argv[]) {
         perror("pipe() failed");
         return EXIT_FAILURE;
     }
-
-    // fcntl(pipe_fd[0], F_SETSIZE, BUFFER_SIZE);
 
     pid_t pid = fork();
 
@@ -183,53 +201,42 @@ main(const int args, char *argv[]) {
         close(pipe_fd[STDOUT_FILENO]);
 
         ssize_t bytes_read;
+        int at_line_start = 1;
 
         while ((bytes_read = read(pipe_fd[STDIN_FILENO], buffer, BUFFER_SIZE)) > 0) {
-            ssize_t bytes_written = 0;
+            if (!(cat.enumerate_all_lines) && !(cat.enumerate_filled_lines)) {
+                if (write_all(STDOUT_FILENO, buffer, bytes_read) == -1) {
+                    perror("write() failed");
+                    return EXIT_FAILURE;
+                }
 
-            while (bytes_written < bytes_read) {
-                // check buffer for '/n' characters in buffer
-                // if any present and flags set to positive value output count first.
+                continue;
+            }
 
-                if (cat.enumerate_all_lines) {
-                    char *new_line = NULL;
-                    int new_line_pos = 0;
+            char *ptr = buffer;
+            char *end = buffer + bytes_read;
 
-                    while ((new_line = memchr(buffer + new_line_pos, '\n', bytes_read - new_line_pos)) != NULL) {
-                        char line_number[32];
+            while (ptr < end) {
+                if (at_line_start) {
+                    char line_number[32];
+                    int len = snprintf(line_number, sizeof(line_number), "     %ld  ", cat.enumerate_all_lines++);
 
-                        int len = snprintf(line_number, sizeof(line_number), "%ld  ", cat.enumerate_all_lines++);
-
-                        ssize_t n = write(STDOUT_FILENO, line_number, len);
-
-                        if (n == -1) {
-                            perror("write() failed");
-                            close(pipe_fd[STDIN_FILENO]);
-                            return EXIT_FAILURE;
-                        }
-
-                        n = write(STDOUT_FILENO, buffer + new_line_pos, new_line - (buffer + new_line_pos) + 1);
-
-                        if (n == -1) {
-                            perror("write() failed");
-                            close(pipe_fd[STDIN_FILENO]);
-                            return EXIT_FAILURE;
-                        }
-
-                        bytes_written += n + len;
-                        new_line_pos = new_line - buffer + 1;
-                    }
-                } else {
-                    ssize_t n = write(STDOUT_FILENO, buffer + bytes_written, bytes_read - bytes_written);
-
-                    if (n == -1) {
+                    if (write_all(STDOUT_FILENO, line_number, len) == -1) {
                         perror("write() failed");
-                        close(pipe_fd[STDIN_FILENO]);
                         return EXIT_FAILURE;
                     }
-
-                    bytes_written += n;
                 }
+
+                char *new_line = memchr(ptr, '\n', end - ptr);
+                char *stop = new_line ? new_line + 1: end;
+
+                if (write_all(STDOUT_FILENO, ptr, stop - ptr) == -1) {
+                    perror("write() failed");
+                    return EXIT_FAILURE;
+                }
+
+                at_line_start = (new_line != NULL);
+                ptr = stop;
             }
         }
 
