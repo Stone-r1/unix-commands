@@ -51,12 +51,12 @@ handle_interactive(int lastFile, cat_t *cat) {
 
         while ((line_len = getline(&new_line, &line_cap, stdin)) > 0) {
             if (cat->enumerate_all_lines) {
-                printf("     %ld  %s", cat->enumerate_all_lines++, new_line);
+                printf("%6ld\t%s", cat->enumerate_all_lines++, new_line);
             } else if (cat->enumerate_filled_lines) {
                 if (new_line[0] == '\n' || new_line[0] == '\0') {
-                    printf("     %s", new_line);
+                    printf("%s", new_line);
                 } else {
-                    printf("     %ld  %s", cat->enumerate_filled_lines++, new_line);
+                    printf("%6ld\t%s", cat->enumerate_filled_lines++, new_line);
                 }
             } else {
                 printf("%s", new_line);
@@ -219,7 +219,7 @@ main(const int args, char *argv[]) {
             while (ptr < end) {
                 if (at_line_start) {
                     char line_number[32];
-                    int len = snprintf(line_number, sizeof(line_number), "     %ld  ", cat.enumerate_all_lines++);
+                    int len = snprintf(line_number, sizeof(line_number), "%6ld\t", cat.enumerate_all_lines++);
 
                     if (write_all(STDOUT_FILENO, line_number, len) == -1) {
                         perror("write() failed");
