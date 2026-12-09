@@ -9,6 +9,8 @@
 #define BUFFER_SIZE 4096 // 4KB
 #define OUTPUT_BUFFER_SIZE 8192
 
+#define FILE_SEPARATOR 0x1F
+
 
 typedef struct
 cat_commands {
@@ -149,6 +151,7 @@ main(const int args, char *argv[]) {
     cat_t cat;
     cat.enumerate_all_lines = 0;
     cat.enumerate_filled_lines = 0;
+    cat.file_names = NULL;
 
     // validate files exist if present
     if (lastFile) {
@@ -176,8 +179,8 @@ main(const int args, char *argv[]) {
         return EXIT_FAILURE;
     }
 
-    char buffer[BUFFER_SIZE];
-    char output_buffer[OUTPUT_BUFFER_SIZE];
+    char buffer[BUFFER_SIZE + 5];
+    char output_buffer[OUTPUT_BUFFER_SIZE + 5];
 
     handle_interactive(lastFile, &cat);
 
@@ -234,6 +237,16 @@ main(const int args, char *argv[]) {
 
             file++;
             close(fd);
+
+            // append marker 0x1F (Unit Separator)
+            if (cat.enumerate_all_lines || cat.enumerate_filled_lines) {
+                const char marker = FILE_SEPARATOR;
+
+                if (write_all(pipe_fd[STDOUT_FILENO], &marker, 1) == -1) {
+                    perror("write() failed");
+                    return EXIT_FAILURE;
+                }
+            }
         }
 
         close(pipe_fd[STDOUT_FILENO]);
@@ -254,44 +267,58 @@ main(const int args, char *argv[]) {
                 continue;
             }
 
-            char *ptr = buffer;
-            char *end = buffer + bytes_read;
+            char *chunk_ptr = buffer;
+            char *chunk_end = buffer + bytes_read;
 
-            // prioritizes all lines even when both (-n -b) are present
-            if (cat.enumerate_all_lines) {
-                // copy everything including '\n' -> insert enumeration thing -> insert the rest including '\n'
-                while (ptr < end) {
-                    if (at_line_start) {
-                        char line_number[32];
-                        int len = snprintf(line_number, sizeof(line_number), "%6ld\t", cat.enumerate_all_lines++);
-                        append_to_output(output_buffer, &output_used, line_number, len);
+            while (chunk_ptr < chunk_end) {
+                char *sep = memchr(chunk_ptr, FILE_SEPARATOR, chunk_end - chunk_ptr);
+                char *ptr = chunk_ptr;
+                char *end = sep ? sep : chunk_end;
+
+                // prioritizes all lines even when both (-n -b) are present
+                if (cat.enumerate_all_lines) {
+                    // copy everything including '\n' -> insert enumeration thing -> insert the rest including '\n'
+                    while (ptr < end) {
+                        if (at_line_start) {
+                            char line_number[32];
+                            int len = snprintf(line_number, sizeof(line_number), "%6ld\t", cat.enumerate_all_lines++);
+                            append_to_output(output_buffer, &output_used, line_number, len);
+                        }
+
+                        char *new_line = memchr(ptr, '\n', end - ptr);
+                        char *stop = new_line ? new_line + 1 : end;
+
+                        append_to_output(output_buffer, &output_used, ptr, stop - ptr);
+
+                        at_line_start = (new_line != NULL);
+                        ptr = stop;
                     }
+                } else if (cat.enumerate_filled_lines) {
+                    // if I see newline right after another newline I skip it
+                    // while (prev new line pos == new line pos - 1) continue
+                    while (ptr < end) {
+                        if (at_line_start && *ptr != '\n') {
+                            char line_number[32];
+                            int len = snprintf(line_number, sizeof(line_number), "%6ld\t", cat.enumerate_filled_lines++);
+                            append_to_output(output_buffer, &output_used, line_number, len);
+                        }
 
-                    char *new_line = memchr(ptr, '\n', end - ptr);
-                    char *stop = new_line ? new_line + 1 : end;
+                        char *new_line = memchr(ptr, '\n', end - ptr);
+                        char *stop = new_line ? new_line + 1 : end;
 
-                    append_to_output(output_buffer, &output_used, ptr, stop - ptr);
+                        append_to_output(output_buffer, &output_used, ptr, stop - ptr);
 
-                    at_line_start = (new_line != NULL);
-                    ptr = stop;
+                        at_line_start = (new_line != NULL);
+                        ptr = stop;
+                    }
                 }
-            } else if (cat.enumerate_filled_lines) {
-                // if I see newline right after another newline I skip it
-                // while (prev new line pos == new line pos - 1) continue
-                while (ptr < end) {
-                    if (at_line_start && *ptr != '\n') {
-                        char line_number[32];
-                        int len = snprintf(line_number, sizeof(line_number), "%6ld\t", cat.enumerate_filled_lines++);
-                        append_to_output(output_buffer, &output_used, line_number, len);
-                    }
 
-                    char *new_line = memchr(ptr, '\n', end - ptr);
-                    char *stop = new_line ? new_line + 1 : end;
-
-                    append_to_output(output_buffer, &output_used, ptr, stop - ptr);
-
-                    at_line_start = (new_line != NULL);
-                    ptr = stop;
+                if (sep) {
+                    cat.enumerate_all_lines = cat.enumerate_all_lines ? 1 : 0;
+                    cat.enumerate_filled_lines = cat.enumerate_filled_lines ? 1 : 0;
+                    chunk_ptr = sep + 1;
+                } else {
+                    chunk_ptr = chunk_end;
                 }
             }
         }

@@ -25,6 +25,75 @@ compare_files() {
     diff -u expected.txt actual.txt > difference.txt
 }
 
+files_concat_without_arguments() {
+	local test_number="$1"
+
+	cat "$TEST_INPUT_DIR/something1.txt" "$TEST_INPUT_DIR/something2.txt" > expected.txt
+	./my-cat "$TEST_INPUT_DIR/something1.txt" "$TEST_INPUT_DIR/something2.txt" > actual.txt
+
+  if compare_files expected.txt actual.txt; then
+  	echo "[Test $test_number]: OK"
+    rm actual.txt
+    rm expected.txt
+    return 0
+  else
+		echo "[Test $test_number]: FAIL"
+		cat difference.txt
+		rm actual.txt
+		rm expected.txt
+		return 1
+  fi
+
+  rm actual.txt
+  rm expected.txt
+}
+
+files_concat_with_n_argument() {
+	local test_number="$1"
+
+	cat -n "$TEST_INPUT_DIR/something1.txt" "$TEST_INPUT_DIR/something2.txt" > expected.txt
+	./my-cat -n "$TEST_INPUT_DIR/something1.txt" "$TEST_INPUT_DIR/something2.txt" > actual.txt
+
+  if compare_files expected.txt actual.txt; then
+  	echo "[Test $test_number]: OK"
+    rm actual.txt
+    rm expected.txt
+    return 0
+  else
+		echo "[Test $test_number]: FAIL"
+		cat difference.txt
+		rm actual.txt
+		rm expected.txt
+		return 1
+  fi
+
+  rm actual.txt
+  rm expected.txt
+}
+
+files_concat_with_b_argument() {
+	local test_number="$1"
+
+	cat -b "$TEST_INPUT_DIR/something1.txt" "$TEST_INPUT_DIR/something2.txt" > expected.txt
+	./my-cat -b "$TEST_INPUT_DIR/something1.txt" "$TEST_INPUT_DIR/something2.txt" > actual.txt
+
+  if compare_files expected.txt actual.txt; then
+  	echo "[Test $test_number]: OK"
+    rm actual.txt
+    rm expected.txt
+    return 0
+  else
+		echo "[Test $test_number]: FAIL"
+		cat difference.txt
+		rm actual.txt
+		rm expected.txt
+		return 1
+  fi
+
+  rm actual.txt
+  rm expected.txt
+}
+
 run_test() {
   local test_name="$1"
   local test_function="$2"

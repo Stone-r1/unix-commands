@@ -29,3 +29,10 @@ add_test(
         ${CMAKE_SOURCE_DIR}/cat/tests/test_cat_files.sh
         $<TARGET_FILE:untitled1>
 )
+
+add_test(
+        NAME test_cat_concatenation
+        COMMAND bash
+        ${CMAKE_SOURCE_DIR}/cat/tests/test_cat_concatenation.sh
+        $<TARGET_FILE:untitled1>
+)
