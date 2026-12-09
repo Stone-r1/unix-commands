@@ -3,10 +3,10 @@
 set -euo pipefail
 
 PROJECT_DIR=$(dirname "$(dirname "$1")")
-INTERACTIVE_INPUT=$PROJECT_DIR/cat/tests/test_data/interactive_input.txt
+INTERACTIVE_INPUT=$PROJECT_DIR/tests/test_data/interactive_input.txt
 
 # Compile
-gcc -Wextra -Wpedantic -Wall -Werror -o my-cat $PROJECT_DIR/cat/main.c
+gcc -Wextra -Wpedantic -Wall -Werror -o my-cat $PROJECT_DIR/main.c
 
 # Logic:
 # Run cat command first and save the output in expected.txt
