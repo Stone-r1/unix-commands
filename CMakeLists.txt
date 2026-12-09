@@ -22,3 +22,10 @@ add_test(
             ${CMAKE_SOURCE_DIR}/cat/tests/test_cat_interactive.sh
             $<TARGET_FILE:untitled1>
 )
+
+add_test(
+        NAME test_cat_files
+        COMMAND bash
+        ${CMAKE_SOURCE_DIR}/cat/tests/test_cat_files.sh
+        $<TARGET_FILE:untitled1>
+)

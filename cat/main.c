@@ -7,6 +7,8 @@
 #define MAX_COMMANDS 128
 #define MAX_FILES 128
 #define BUFFER_SIZE 4096 // 4KB
+#define OUTPUT_BUFFER_SIZE 8192
+
 
 typedef struct
 cat_commands {
@@ -84,6 +86,43 @@ write_all(int fd, const char* line, size_t len) {
     return 0;
 }
 
+static int
+append_to_output(char *output_buffer, size_t *output_used, const char *data, size_t len) {
+    while (len > 0) {
+        size_t available = OUTPUT_BUFFER_SIZE - (*output_used);
+        size_t to_copy = len > available ? available : len;
+
+        memcpy(output_buffer + *output_used, data, to_copy);
+
+        *output_used += to_copy;
+        len -= to_copy;
+        data += to_copy;
+
+        if (*output_used == OUTPUT_BUFFER_SIZE) {
+            if (write_all(STDOUT_FILENO, output_buffer, *output_used) == -1) {
+                perror("write");
+                return -1;
+            }
+
+            *output_used = 0;
+        }
+    }
+
+    return 0;
+}
+
+static int
+flush_output(char *output_buffer, size_t *output_used) {
+    if (*output_used == 0) {
+        return 0;
+    }
+
+    const int result = write_all(STDOUT_FILENO, output_buffer, *output_used);
+    *output_used = 0;
+
+    return result;
+}
+
 // argv can be one of those: [file name, command name, '-'] | prolly won't do the last one
 // filename space filename -> concatenate
 // filename command filename -> error
@@ -138,6 +177,7 @@ main(const int args, char *argv[]) {
     }
 
     char buffer[BUFFER_SIZE];
+    char output_buffer[OUTPUT_BUFFER_SIZE];
 
     handle_interactive(lastFile, &cat);
 
@@ -201,6 +241,7 @@ main(const int args, char *argv[]) {
         close(pipe_fd[STDOUT_FILENO]);
 
         ssize_t bytes_read;
+        size_t output_used = 0;
         int at_line_start = 1;
 
         while ((bytes_read = read(pipe_fd[STDIN_FILENO], buffer, BUFFER_SIZE)) > 0) {
@@ -216,28 +257,48 @@ main(const int args, char *argv[]) {
             char *ptr = buffer;
             char *end = buffer + bytes_read;
 
-            while (ptr < end) {
-                if (at_line_start) {
-                    char line_number[32];
-                    int len = snprintf(line_number, sizeof(line_number), "%6ld\t", cat.enumerate_all_lines++);
-
-                    if (write_all(STDOUT_FILENO, line_number, len) == -1) {
-                        perror("write() failed");
-                        return EXIT_FAILURE;
+            // prioritizes all lines even when both (-n -b) are present
+            if (cat.enumerate_all_lines) {
+                // copy everything including '\n' -> insert enumeration thing -> insert the rest including '\n'
+                while (ptr < end) {
+                    if (at_line_start) {
+                        char line_number[32];
+                        int len = snprintf(line_number, sizeof(line_number), "%6ld\t", cat.enumerate_all_lines++);
+                        append_to_output(output_buffer, &output_used, line_number, len);
                     }
+
+                    char *new_line = memchr(ptr, '\n', end - ptr);
+                    char *stop = new_line ? new_line + 1 : end;
+
+                    append_to_output(output_buffer, &output_used, ptr, stop - ptr);
+
+                    at_line_start = (new_line != NULL);
+                    ptr = stop;
                 }
+            } else if (cat.enumerate_filled_lines) {
+                // if I see newline right after another newline I skip it
+                // while (prev new line pos == new line pos - 1) continue
+                while (ptr < end) {
+                    if (at_line_start && *ptr != '\n') {
+                        char line_number[32];
+                        int len = snprintf(line_number, sizeof(line_number), "%6ld\t", cat.enumerate_filled_lines++);
+                        append_to_output(output_buffer, &output_used, line_number, len);
+                    }
 
-                char *new_line = memchr(ptr, '\n', end - ptr);
-                char *stop = new_line ? new_line + 1: end;
+                    char *new_line = memchr(ptr, '\n', end - ptr);
+                    char *stop = new_line ? new_line + 1 : end;
 
-                if (write_all(STDOUT_FILENO, ptr, stop - ptr) == -1) {
-                    perror("write() failed");
-                    return EXIT_FAILURE;
+                    append_to_output(output_buffer, &output_used, ptr, stop - ptr);
+
+                    at_line_start = (new_line != NULL);
+                    ptr = stop;
                 }
-
-                at_line_start = (new_line != NULL);
-                ptr = stop;
             }
+        }
+
+        if (flush_output(output_buffer, &output_used) == -1) {
+            perror("write");
+            return EXIT_FAILURE;
         }
 
         if (bytes_read == -1) {

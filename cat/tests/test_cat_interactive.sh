@@ -1,5 +1,7 @@
 #!/bin/bash
 
+set -euo pipefail
+
 PROJECT_DIR=$(dirname "$(dirname "$1")")
 INTERACTIVE_INPUT=$PROJECT_DIR/cat/tests/test_data/interactive_input.txt
 
