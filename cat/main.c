@@ -333,6 +333,7 @@ main(const int args, char *argv[]) {
 
         if (bytes_read == -1) {
             perror("read");
+            return EXIT_FAILURE;
         }
 
         close(pipe_fd[STDIN_FILENO]);
@@ -344,6 +345,7 @@ main(const int args, char *argv[]) {
         }
     }
 
+    free(cat.file_names);
     return EXIT_SUCCESS;
 }
 
