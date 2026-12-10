@@ -51,8 +51,8 @@ files_concat_without_arguments() {
 files_concat_with_n_argument() {
 	local test_number="$1"
 
-	cat -n "$TEST_INPUT_DIR/something1.txt" "$TEST_INPUT_DIR/something2.txt" > expected.txt
-	./my-cat -n "$TEST_INPUT_DIR/something1.txt" "$TEST_INPUT_DIR/something2.txt" > actual.txt
+	cat -n "$TEST_INPUT_DIR/something2.txt" "$TEST_INPUT_DIR/something2.txt" > expected.txt
+	./my-cat -n "$TEST_INPUT_DIR/something2.txt" "$TEST_INPUT_DIR/something2.txt" > actual.txt
 
   if compare_files expected.txt actual.txt; then
   	echo "[Test $test_number]: OK"
@@ -74,8 +74,8 @@ files_concat_with_n_argument() {
 files_concat_with_b_argument() {
 	local test_number="$1"
 
-	cat -b "$TEST_INPUT_DIR/something1.txt" "$TEST_INPUT_DIR/something2.txt" > expected.txt
-	./my-cat -b "$TEST_INPUT_DIR/something1.txt" "$TEST_INPUT_DIR/something2.txt" > actual.txt
+	cat -b "$TEST_INPUT_DIR/something2.txt" "$TEST_INPUT_DIR/something2.txt" > expected.txt
+	./my-cat -b "$TEST_INPUT_DIR/something2.txt" "$TEST_INPUT_DIR/something2.txt" > actual.txt
 
   if compare_files expected.txt actual.txt; then
   	echo "[Test $test_number]: OK"

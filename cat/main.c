@@ -317,6 +317,9 @@ main(const int args, char *argv[]) {
                     cat.enumerate_all_lines = cat.enumerate_all_lines ? 1 : 0;
                     cat.enumerate_filled_lines = cat.enumerate_filled_lines ? 1 : 0;
                     chunk_ptr = sep + 1;
+
+                    // If separator was found its different file so start count from 1
+                    at_line_start = 1;
                 } else {
                     chunk_ptr = chunk_end;
                 }
