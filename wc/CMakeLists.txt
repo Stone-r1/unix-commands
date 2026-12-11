@@ -1,9 +1,9 @@
 cmake_minimum_required(VERSION 3.21)
 project(wc C)
 
-set(CMAKE_C_STANDARD 23)
+set(CMAKE_C_STANDARD 99)
 
-enable_testing()
+# enable_testing()
 
 add_executable(wc
         main.c
