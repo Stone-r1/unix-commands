@@ -2,8 +2,8 @@
 
 ## What's done
 - cat
+- wc
 
 ## TODO
-- wc
 - ls
 - grep
